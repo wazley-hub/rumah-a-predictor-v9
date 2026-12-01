@@ -30,6 +30,7 @@ try:
         run_idea as lab_run_idea,
         verdict as lab_verdict,
     )
+    from machine_audit import run_audit as audit_run
     from scoreboard import (
         completed_sources,
         evaluate as scoreboard_evaluate,
@@ -1353,6 +1354,7 @@ def compute_route_top(history, top_n=30, skip_recent=1):
     }
 
 
+AUDIT_FILE = Path(__file__).resolve().with_name("TotoFullResult.xlsx")
 SCOREBOARD_FILE = Path(__file__).resolve().with_name("scoreboard_cache.json")
 SCOREBOARD_MAX_NEW = 25
 
@@ -1646,7 +1648,7 @@ score_box = st.container()
 main_box = st.container()
 
 st.markdown('<div class="rap-section-kicker">Alat & Data</div>', unsafe_allow_html=True)
-tools_tabs = st.tabs(["📚 Sejarah Keputusan", "🧪 Ujian & Backtest", "🔬 Makmal Idea"])
+tools_tabs = st.tabs(["📚 Sejarah Keputusan", "🧪 Ujian & Backtest", "🔬 Makmal Idea", "🛡️ Audit Mesin"])
 
 with tools_tabs[0]:
     with st.container():
@@ -3461,6 +3463,55 @@ with tools_tabs[2]:
             st.session_state["lab_rows"] = []
             st.session_state.pop("lab_last", None)
             st.rerun()
+
+
+with tools_tabs[3]:
+    st.markdown("#### 🛡️ Audit Mesin Cabutan")
+    st.caption(
+        "Menguji sama ada mesin cabutan masih setara rawak yang adil, menggunakan 23 nombor setiap draw "
+        "(3 hadiah, Special dan Consolation). 20 ujian dijalankan dengan pembetulan untuk banyak ujian. "
+        "Jika mesin satu hari menjadi berat sebelah, inilah yang akan menunjukkannya dahulu."
+    )
+    audit_upload = st.file_uploader(
+        "TotoFullResult.xlsx terkini (pilihan; jika tiada, fail dalam repositori digunakan)",
+        type=["xlsx"], key="audit_upload",
+    )
+    audit_scope = st.selectbox(
+        "Julat data", [0, 500, 1000, 2000],
+        format_func=lambda value: "Semua sejarah" if value == 0 else f"{value} draw terakhir",
+        key="audit_scope",
+    )
+    if st.button("Jalankan audit", key="audit_run", **FULL_WIDTH):
+        try:
+            if audit_upload is not None:
+                audit_full = pd.read_excel(audit_upload)
+            elif AUDIT_FILE.exists():
+                audit_full = pd.read_excel(AUDIT_FILE)
+            else:
+                audit_full = None
+            if audit_full is None:
+                st.session_state.pop("audit_result", None)
+                st.info("Fail TotoFullResult.xlsx tidak dijumpai dalam repositori. Muat naik fail itu di atas.")
+            else:
+                with st.spinner("Menjalankan 20 ujian kerawakan..."):
+                    st.session_state["audit_result"] = audit_run(audit_full, audit_scope or None)
+        except Exception as exc:
+            st.warning(f"Audit tidak dapat dijalankan: {exc}")
+    audit_res = st.session_state.get("audit_result")
+    if audit_res:
+        (st.warning if audit_res["n_adj"] else st.success)(audit_res["verdict"])
+        st.caption(
+            f"{audit_res['n_draws']} draw, {audit_res['n_numbers']:,} nombor, {audit_res['n_tests']} ujian. "
+            "Nilai p kecil bermakna menyimpang; p terlaras sudah mengambil kira bilangan ujian."
+        )
+        st.dataframe(
+            pd.DataFrame([
+                {"Ujian": r["ujian"], "p": round(r["p"], 3), "p terlaras": round(r["p_adj"], 3),
+                 "Keputusan": "Menyimpang" if r["p_adj"] < 0.05 else "Normal"}
+                for r in audit_res["rows"]
+            ]),
+            hide_index=True, use_container_width=True,
+        )
 
 
 @st.cache_data(show_spinner=False)

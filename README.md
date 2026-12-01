@@ -44,7 +44,7 @@ Papan Prestasi                        <- ramalan 100 draw terakhir vs peluang ra
 Generate                              <- masukkan Top 3, tekan Generate
 Ringkasan Signal                      <- Route Signal 1st/2nd/3rd, Bridge, Laluan, Top-N nombor
 Tab:  Route | Match | Bridge V1 | Bridge V2 | Lanjutan
-Alat & Data:  📚 Sejarah Keputusan | 🧪 Ujian & Backtest | 🔬 Makmal Idea
+Alat & Data:  📚 Sejarah Keputusan | 🧪 Ujian & Backtest | 🔬 Makmal Idea | 🛡️ Audit Mesin
 ```
 
 Hasil Generate kekal walaupun pilihan (dropdown) ditukar. Hasil yang dipaparkan sentiasa menyatakan draw yang digunakan.
@@ -65,6 +65,7 @@ Hasil Generate kekal walaupun pilihan (dropdown) ditukar. Hasil yang dipaparkan 
 | **Nombor terkini naik daripada mana** | Menyemak ramalan yang dibuat daripada draw sebelumnya terhadap keputusan terkini: engine mana yang menjana setiap hadiah, beserta laluan dan kedudukan pair. |
 | **Papan Prestasi** | Menyemak sendiri ramalan 100 draw terakhir yang sudah ada keputusan: Top 10 dan Top 30 route serta senarai penuh Bridge V1 + V2, dibandingkan dengan peluang rawak bagi liputan yang sama. Setiap draw baharu menambah satu ujian yang tidak boleh dipilih selepas melihat jawapan. Kesimpulan memakai pembetulan bagi banyak ujian. Ramalan lalu disimpan dalam `scoreboard_cache.json`; draw yang belum ada dikira sendiri (kira-kira 0.3 saat setiap draw). |
 | **Makmal Idea** | Uji sebarang cara memilih nombor (paling kerap, paling lama tak naik, digit panas, terbitan draw terakhir, kawalan rawak) dengan walk-forward, tempoh dibelah dua (penemuan dan pengesahan) dan pembetulan Bonferroni bagi semua idea yang dicuba dalam sesi. Menambah idea baharu: satu kelas dalam `idea_lab.py`. |
+| **Audit Mesin Cabutan** | 20 ujian kerawakan (seragam digit, pasangan digit, kebergantungan antara draw, hari cabutan, hanyutan masa dan lain-lain) pada semua 23 nombor setiap draw daripada `TotoFullResult.xlsx`, dengan pembetulan Bonferroni. Boleh dijalankan pada semua sejarah atau 500/1000/2000 draw terakhir untuk mengesan perubahan baru-baru ini. Jika mesin satu hari menjadi berat sebelah, inilah yang akan menunjukkannya dahulu. Dalam ujian, kecenderungan 4% pada satu digit pun dikesan. Fail boleh dimuat naik terus atau diambil daripada repositori. |
 
 ## Cara membaca skor
 
@@ -124,7 +125,7 @@ Setiap laluan mempunyai tujuan tersendiri dan tidak digabungkan secara automatik
 | Fail | Kegunaan |
 |---|---|
 | `TotoHistoryAll.xlsx` | Sejarah Draw No, tarikh dan keputusan Top 3. Dibaca oleh app. |
-| `TotoFullResult.xlsx` | Keputusan penuh termasuk Special dan Consolation. Disimpan untuk rujukan; app semasa tidak membacanya. |
+| `TotoFullResult.xlsx` | Keputusan penuh termasuk Special dan Consolation. Digunakan oleh tab Audit Mesin (23 nombor setiap draw). |
 
 History Manager (Alat & Data → Sejarah Keputusan) membolehkan pengguna:
 
@@ -170,6 +171,7 @@ python test_latest_origin.py      # penjelasan asal nombor terkini dan nama fail
 python test_ui_theme.py           # komponen HTML tema, cip nombor, kontras warna WCAG, CSS dan config.toml
 python test_scoreboard.py         # papan prestasi: jangkaan rawak, pembetulan, draw yang belum lengkap
 python test_idea_lab.py           # makmal: tiada kebocoran masa hadapan, kawalan rawak, pembetulan Bonferroni
+python test_machine_audit.py      # audit: taburan khi-kuasa dua, data adil tidak ditandakan, mesin berat sebelah dikesan
 ```
 
 Backtest top-K boleh dijalankan sendiri tanpa app:
@@ -191,6 +193,7 @@ python backtest_baseline.py TotoHistoryAll.xlsx --draws 2000 --k 10
 ├── scoreboard.py              # papan prestasi: ramalan lalu vs peluang rawak
 ├── scoreboard_cache.json      # ramalan lalu (300 draw) supaya papan prestasi cepat; dikemas kini sendiri
 ├── idea_lab.py                # makmal idea: penemuan/pengesahan + pembetulan banyak ujian
+├── machine_audit.py           # audit mesin cabutan: 20 ujian kerawakan (tanpa scipy)
 ├── ui_theme.py                # tema visual: CSS dan komponen kad / jubin
 ├── .streamlit/
 │   └── config.toml            # tema cerah Streamlit
@@ -201,6 +204,7 @@ python backtest_baseline.py TotoHistoryAll.xlsx --draws 2000 --k 10
 ├── test_ui_theme.py
 ├── test_scoreboard.py
 ├── test_idea_lab.py
+├── test_machine_audit.py
 ├── requirements.txt
 ├── TotoHistoryAll.xlsx
 ├── TotoFullResult.xlsx
@@ -208,7 +212,7 @@ python backtest_baseline.py TotoHistoryAll.xlsx --draws 2000 --k 10
 └── CHANGELOG.md
 ```
 
-`app.py` mengimport `backtest_baseline.py`, `ranking_engine.py`, `latest_origin.py`, `ui_theme.py`, `scoreboard.py` dan `idea_lab.py`. Kesemuanya mesti berada dalam folder yang sama dan **dari versi yang sama**. Jika satu fail lama tertinggal, app memaparkan mesej "Fail modul tidak sepadan" beserta nama yang hilang. Muat naik semula semua fail (`app.py` dan modul) dalam satu commit, kemudian Reboot app. `scoreboard_cache.json` tidak wajib: tanpanya papan prestasi dikira semula, tetapi permulaan pertama menjadi lebih perlahan.
+`app.py` mengimport `backtest_baseline.py`, `ranking_engine.py`, `latest_origin.py`, `ui_theme.py`, `scoreboard.py`, `idea_lab.py` dan `machine_audit.py`. Kesemuanya mesti berada dalam folder yang sama dan **dari versi yang sama**. Jika satu fail lama tertinggal, app memaparkan mesej "Fail modul tidak sepadan" beserta nama yang hilang. Muat naik semula semua fail (`app.py` dan modul) dalam satu commit, kemudian Reboot app. `scoreboard_cache.json` tidak wajib: tanpanya papan prestasi dikira semula, tetapi permulaan pertama menjadi lebih perlahan.
 
 ## Prinsip pembangunan
 

@@ -2,6 +2,22 @@
 
 Semua perubahan penting pada Rumah A Predictor dicatat di sini, yang terbaru di atas.
 
+## V33.1 - 2026-11-30
+
+Audit Mesin Cabutan. Nombor versi ini cadangan sahaja.
+
+### Ditambah
+
+- **Tab Audit Mesin** (tab keempat dalam Alat & Data, `machine_audit.py`): 20 ujian kerawakan pada semua 23 nombor setiap draw daripada `TotoFullResult.xlsx` (131,560 nombor dalam 5,720 draw), dengan pembetulan Bonferroni dan kesimpulan dalam Bahasa Melayu. Julat boleh dipilih (semua sejarah, atau 500/1000/2000 draw terakhir) untuk mengesan perubahan baru-baru ini. Fail boleh dimuat naik terus. Tanpa scipy: taburan khi-kuasa dua dilaksanakan sendiri dan disahkan terhadap scipy (beza maksimum 7e-15).
+- `test_machine_audit.py`: nilai genting khi-kuasa dua, data adil tidak ditandakan, dan mesin yang berat sebelah (digit 7 lebih kerap sebanyak 4%) dikesan.
+- `TotoFullResult.xlsx` kini digunakan oleh app.
+
+### Keputusan ujian
+
+- Audit pada data sehingga draw 621926: 0 daripada 20 ujian p < 0.05 sebelum pembetulan (kira-kira 1 dijangka). Pada 500 draw terakhir: 1 daripada 20, tidak lulus selepas pembetulan.
+- Model pembelajaran mesin (gradient boosting, regresi logistik, rangkaian neural kecil) meramal digit draw seterusnya: 12 model, tiada satu pun lebih baik daripada meneka (ketepatan 9.7% hingga 10.3%; log-loss sama atau lebih teruk daripada 2.3026). Latihan 3,933 draw, ujian 1,687 draw.
+- Tetingkap 100 draw: kadar Top 10 berayun antara 4% dan 11% dalam 201 tetingkap bergulir, dan 5% daripadanya nampak signifikan sebelum pembetulan, tepat seperti yang dijangka tanpa sebarang isyarat. Tetingkap kecil memperbesar kebisingan, bukan isyarat.
+
 ## V33.0 - 2026-11-23
 
 Susunan yang jujur, papan prestasi dan makmal ujian. Nombor versi ini cadangan sahaja.
