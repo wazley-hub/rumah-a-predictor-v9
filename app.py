@@ -19,25 +19,13 @@ try:
     # Modul backtest jujur (bandingan dengan peluang rawak) - fail berasingan.
     from backtest_baseline import (
         bridge_vs_chance,
-        prepare_draws,
-        run_walk_forward,
-        verdict as baseline_verdict,
     )
-    from idea_lab import (
-        IDEAS as LAB_IDEAS,
-        Tracker as LabTracker,
-        prizes_from_history as lab_prizes_from_history,
-        run_idea as lab_run_idea,
-        verdict as lab_verdict,
-    )
-    from machine_audit import run_audit as audit_run
     from scoreboard import (
         completed_sources,
         evaluate as scoreboard_evaluate,
         history_index as scoreboard_history_index,
         load_cache as scoreboard_load,
         make_entry as scoreboard_entry,
-        save_cache as scoreboard_save,
     )
     from ui_theme import (
         apply_theme,
@@ -59,7 +47,6 @@ try:
         build_bridge_pair_priority_dynamic,
         chance_by_n,
         family_recency,
-        pair_ranking_diagnostics,
         rank_candidates_consensus,
         rank_pair_numbers,
         recent_family_keys,
@@ -1354,7 +1341,6 @@ def compute_route_top(history, top_n=30, skip_recent=1):
     }
 
 
-AUDIT_FILE = Path(__file__).resolve().with_name("TotoFullResult.xlsx")
 SCOREBOARD_FILE = Path(__file__).resolve().with_name("scoreboard_cache.json")
 SCOREBOARD_MAX_NEW = 25
 
@@ -1386,7 +1372,6 @@ def update_scoreboard(history_df, window=100, max_new=SCOREBOARD_MAX_NEW):
             scoreboard_compute(history_df, todo)
         cache = scoreboard_cache_now()
     return scoreboard_evaluate(cache, history_df, window)
-
 
 
 DATA_FILE = Path("TotoHistoryAll.xlsx")
@@ -1648,7 +1633,7 @@ score_box = st.container()
 main_box = st.container()
 
 st.markdown('<div class="rap-section-kicker">Alat & Data</div>', unsafe_allow_html=True)
-tools_tabs = st.tabs(["📚 Sejarah Keputusan", "🧪 Ujian & Backtest", "🔬 Makmal Idea", "🛡️ Audit Mesin"])
+tools_tabs = st.tabs(["📚 Sejarah Keputusan", "🧪 Ujian & Backtest"])
 
 with tools_tabs[0]:
     with st.container():
@@ -3099,73 +3084,6 @@ with tools_tabs[1]:
         components.html(diagnostic_html(), height=380, scrolling=True)
 
 
-    @st.cache_data(show_spinner=False)
-    def _cached_walk_forward(history_df, test_draws, k, window):
-        return run_walk_forward(prepare_draws(history_df), test_draws=test_draws, k=k, window=window)
-
-
-    st.markdown("#### 🎲 Backtest vs Rawak (Top-K, walk-forward)")
-    with st.container():
-        st.caption(
-            "Setiap strategi hanya nampak draw SEBELUM draw yang diuji, pilih K nombor, "
-            "kemudian dibandingkan dengan peluang rawak. Gunakan lajur 'p terlaras' untuk kesimpulan."
-        )
-        wf_col1, wf_col2, wf_col3 = st.columns(3)
-        with wf_col1:
-            wf_draws = st.selectbox("Jumlah draw diuji", [500, 1000, 2000, 3000], index=2, key="wf_bt_draws")
-        with wf_col2:
-            wf_k = st.selectbox("Bilangan nombor dipilih (K)", [5, 10, 20, 50], index=1, key="wf_bt_k")
-        with wf_col3:
-            wf_window = st.selectbox("Tetingkap terkini", [100, 300, 500, 1000], index=1, key="wf_bt_window")
-
-        if st.button("Run Backtest vs Rawak", key="run_wf_bt", **FULL_WIDTH):
-            with st.spinner("Backtest walk-forward sedang berjalan..."):
-                wf_table = _cached_walk_forward(st.session_state.history, wf_draws, wf_k, wf_window)
-            st.dataframe(wf_table, hide_index=True, use_container_width=True)
-            st.info(baseline_verdict(wf_table))
-            st.caption(
-                "Exact = nombor tepat sama. Box = digit disusun semula dikira sama. "
-                "Cabutan 4D ialah rawak; keputusan yang 'hampir signifikan' tanpa p terlaras "
-                "biasanya muncul kerana banyak strategi diuji serentak."
-            )
-            st.download_button(
-                "Muat turun keputusan (CSV)",
-                wf_table.to_csv(index=False).encode("utf-8"),
-                file_name=f"Rumah_A_Backtest_vs_Rawak_Top{wf_k}_{wf_draws}draw.csv",
-                mime="text/csv",
-                key="dl_wf_bt",
-                **FULL_WIDTH_DOWNLOAD,
-            )
-
-    @st.cache_data(show_spinner=False)
-    def _cached_pair_diag(history_df, test_draws):
-        return pair_ranking_diagnostics(history_df, test_draws=test_draws)
-
-
-    st.divider()
-    st.markdown("#### 📈 Diagnostik Ranking Pair (berubah? meramal?)")
-    with st.container():
-        st.caption(
-            "Menguji ranking pair secara walk-forward: (1) adakah pair teratas berubah mengikut draw, "
-            "(2) adakah ranking teratas benar-benar hit lebih kerap daripada peluang rawak."
-        )
-        diag_draws = st.selectbox("Jumlah draw diuji", [200, 500, 1000], index=1, key="pair_diag_draws")
-        if st.button("Run Diagnostik Ranking", key="run_pair_diag", **FULL_WIDTH):
-            with st.spinner("Diagnostik sedang berjalan..."):
-                diag = _cached_pair_diag(st.session_state.history[["first", "second", "third"]], diag_draws)
-            st.markdown("**Kepelbagaian ranking teratas**")
-            st.dataframe(diag["diversity"], hide_index=True, use_container_width=True)
-            st.markdown("**Hit mengikut ranking vs jangkaan rawak**")
-            st.dataframe(diag["by_rank"], hide_index=True, use_container_width=True)
-            st.caption(
-                "Jika 'Hit %' ranking 1 tidak jauh lebih tinggi daripada ranking terakhir dan "
-                "'p terlaras' besar, susunan itu tidak meramal; ia hanya berubah mengikut draw."
-            )
-            with st.expander("Slot yang pernah di ranking 1", expanded=False):
-                st.dataframe(diag["top_slot_counts"], use_container_width=True)
-
-
-    st.divider()
     st.markdown("#### 🧪 Backtest Bridge V1 + V2")
     with st.container():
         st.caption("Fast Backtest: keputusan draw lama dibaca daripada cache; hanya draw baharu atau berubah dikira semula.")
@@ -3400,120 +3318,6 @@ with tools_tabs[1]:
         )
 
 
-with tools_tabs[2]:
-    st.markdown("#### 🔬 Makmal Idea")
-    st.caption(
-        "Uji sebarang cara memilih nombor terhadap peluang rawak. Tempoh ujian dibelah dua: separuh lama "
-        "ialah penemuan, separuh baharu ialah pengesahan. Setiap idea yang dicuba menambah bilangan ujian "
-        "dan menaikkan bar untuk dianggap benar."
-    )
-    lab_idea = st.selectbox(
-        "Idea", list(LAB_IDEAS), format_func=lambda key: LAB_IDEAS[key]["label"], key="lab_idea"
-    )
-    lab_col_a, lab_col_b = st.columns(2)
-    lab_window = lab_col_a.selectbox(
-        "Tetingkap (draw)", [50, 100, 300, 500, 1000], index=2, key="lab_window",
-        disabled=not LAB_IDEAS[lab_idea]["uses_window"],
-    )
-    lab_n = lab_col_b.selectbox("Bilangan nombor dipilih", [5, 10, 20, 30, 50], index=1, key="lab_n")
-    lab_col_c, lab_col_d = st.columns(2)
-    lab_period = lab_col_c.selectbox(
-        "Tempoh ujian", [500, 1000, 2000, 4000], index=2,
-        format_func=lambda value: f"{value} draw terakhir", key="lab_period",
-    )
-    lab_match = lab_col_d.selectbox(
-        "Padanan", ["box", "exact"], key="lab_match",
-        format_func=lambda value: "Box (digit boleh disusun semula)" if value == "box" else "Nombor tepat",
-    )
-    if st.button("Jalankan ujian", key="lab_run", **FULL_WIDTH):
-        with st.spinner("Menguji idea..."):
-            lab_result = lab_run_idea(
-                lab_prizes_from_history(st.session_state.history), lab_idea,
-                int(lab_window), int(lab_n), int(lab_period), lab_match,
-            )
-        lab_tracker = LabTracker(st.session_state.setdefault("lab_rows", []))
-        lab_tracker.add(lab_result)
-        st.session_state["lab_last"] = (lab_result, len(lab_tracker.rows))
-    lab_last = st.session_state.get("lab_last")
-    if lab_last:
-        lab_result, lab_k = lab_last
-        st.markdown(f"**{lab_result['label']}**, {lab_result['n_picks']} nombor, {lab_result['test_draws']} draw")
-        st.dataframe(
-            pd.DataFrame([
-                {"Sampel": name.capitalize(), "Draw": h["n"], "Kena": h["hit"], "Kena %": round(h["hit_pct"], 1),
-                 "Rawak %": round(h["exp_pct"], 1), "p-value": round(h["p"], 3)}
-                for name, h in lab_result["halves"].items()
-            ]),
-            hide_index=True, use_container_width=True,
-        )
-        lab_text = lab_verdict(lab_result, lab_k)
-        if lab_text.startswith("Disahkan"):
-            st.success(lab_text)
-        elif lab_text.startswith("Tidak disahkan"):
-            st.warning(lab_text)
-        else:
-            st.info(lab_text)
-        st.markdown(f"**Semua idea yang dicuba dalam sesi ini ({lab_k})**")
-        st.dataframe(LabTracker(st.session_state.get("lab_rows", [])).table(), hide_index=True, use_container_width=True)
-        st.caption(
-            "p terlaras = p pengesahan × bilangan idea yang dicuba. Hanya idea yang lulus selepas pembetulan "
-            "ini patut dipercayai, dan walaupun begitu ia perlu diulang pada draw baharu."
-        )
-        if st.button("Kosongkan rekod ujian", key="lab_clear", **FULL_WIDTH):
-            st.session_state["lab_rows"] = []
-            st.session_state.pop("lab_last", None)
-            st.rerun()
-
-
-with tools_tabs[3]:
-    st.markdown("#### 🛡️ Audit Mesin Cabutan")
-    st.caption(
-        "Menguji sama ada mesin cabutan masih setara rawak yang adil, menggunakan 23 nombor setiap draw "
-        "(3 hadiah, Special dan Consolation). 20 ujian dijalankan dengan pembetulan untuk banyak ujian. "
-        "Jika mesin satu hari menjadi berat sebelah, inilah yang akan menunjukkannya dahulu."
-    )
-    audit_upload = st.file_uploader(
-        "TotoFullResult.xlsx terkini (pilihan; jika tiada, fail dalam repositori digunakan)",
-        type=["xlsx"], key="audit_upload",
-    )
-    audit_scope = st.selectbox(
-        "Julat data", [0, 500, 1000, 2000],
-        format_func=lambda value: "Semua sejarah" if value == 0 else f"{value} draw terakhir",
-        key="audit_scope",
-    )
-    if st.button("Jalankan audit", key="audit_run", **FULL_WIDTH):
-        try:
-            if audit_upload is not None:
-                audit_full = pd.read_excel(audit_upload)
-            elif AUDIT_FILE.exists():
-                audit_full = pd.read_excel(AUDIT_FILE)
-            else:
-                audit_full = None
-            if audit_full is None:
-                st.session_state.pop("audit_result", None)
-                st.info("Fail TotoFullResult.xlsx tidak dijumpai dalam repositori. Muat naik fail itu di atas.")
-            else:
-                with st.spinner("Menjalankan 20 ujian kerawakan..."):
-                    st.session_state["audit_result"] = audit_run(audit_full, audit_scope or None)
-        except Exception as exc:
-            st.warning(f"Audit tidak dapat dijalankan: {exc}")
-    audit_res = st.session_state.get("audit_result")
-    if audit_res:
-        (st.warning if audit_res["n_adj"] else st.success)(audit_res["verdict"])
-        st.caption(
-            f"{audit_res['n_draws']} draw, {audit_res['n_numbers']:,} nombor, {audit_res['n_tests']} ujian. "
-            "Nilai p kecil bermakna menyimpang; p terlaras sudah mengambil kira bilangan ujian."
-        )
-        st.dataframe(
-            pd.DataFrame([
-                {"Ujian": r["ujian"], "p": round(r["p"], 3), "p terlaras": round(r["p_adj"], 3),
-                 "Keputusan": "Menyimpang" if r["p_adj"] < 0.05 else "Normal"}
-                for r in audit_res["rows"]
-            ]),
-            hide_index=True, use_container_width=True,
-        )
-
-
 @st.cache_data(show_spinner=False)
 def _latest_origin(history_df):
     """Backtest 2 draw terakhir (baris lengkap + baris pending) untuk jelaskan asal nombor terkini."""
@@ -3541,7 +3345,6 @@ with origin_box:
             ),
             unsafe_allow_html=True,
         )
-
 
 
 with score_box:

@@ -23,16 +23,14 @@ Penyelesaian
 * Route Signal dibanding menggunakan lift (hit / jangkaan liputan).
 * Shortlist Top-N konsensus untuk mengurangkan bilangan nombor.
 
-Nota jujur: lift hanya mengukur apa yang berlaku dalam sejarah. Gunakan
-`pair_ranking_diagnostics` untuk menguji sama ada susunan ini benar-benar
-meramal draw seterusnya melebihi peluang rawak.
+Nota jujur: lift hanya mengukur apa yang berlaku dalam sejarah; susunan ini tidak
+terbukti meramal draw seterusnya melebihi peluang rawak (lihat Papan Prestasi).
 """
 
 from __future__ import annotations
 
 import math
 from collections import Counter
-from itertools import product
 from typing import Dict, Iterable, List, Optional, Sequence
 
 import numpy as np
@@ -251,80 +249,6 @@ def build_bridge_pair_priority_dynamic(
 # --------------------------------------------------------------------------
 # Diagnostik: adakah susunan berubah, dan adakah ia meramal?
 # --------------------------------------------------------------------------
-def _binom_sf(hits: int, n: int, p: float) -> float:
-    if n <= 0:
-        return float("nan")
-    if hits <= 0:
-        return 1.0
-    p = min(max(p, 1e-12), 1 - 1e-12)
-    lp, lq = math.log(p), math.log1p(-p)
-    tot = 0.0
-    for i in range(hits, n + 1):
-        t = math.exp(math.lgamma(n + 1) - math.lgamma(i + 1) - math.lgamma(n - i + 1) + i * lp + (n - i) * lq)
-        tot += t
-        if i > hits + 60 and t < 1e-16:
-            break
-    return min(1.0, tot)
-
-
-def pair_ranking_diagnostics(
-    history: pd.DataFrame, test_draws: int = 500,
-    evidence_window: int = 500, half_life: float = 80.0,
-) -> Dict[str, pd.DataFrame]:
-    """
-    Walk-forward: untuk setiap draw ujian, susun pair menggunakan data sebelumnya,
-    kemudian semak sama ada pair ranking teratas (dan setiap ranking) hit pada draw seterusnya.
-    Juga bandingkan kepelbagaian dengan kaedah lama (kedudukan tetap).
-    """
-    h = history.reset_index(drop=True)
-    n = len(h)
-    test_draws = min(test_draws, n - 2)
-    first_src = n - 1 - test_draws
-    table = build_pair_table(h, first_index=max(0, first_src - evidence_window - 1))
-
-    new_top, old_top = [], []
-    rank_hits: Dict[int, List[float]] = {}
-    rank_exp: Dict[int, List[float]] = {}
-    for s in range(first_src, n - 1):
-        rk = rank_pairs_from_table(table, s, window=evidence_window, half_life=half_life)
-        nxt = table[(table["src"] == s)][["slot", "hit", "pairkey"]]
-        hit_by_key = {r["pairkey"]: r["hit"] for _, r in nxt.iterrows()}
-        new_top.append(f'{rk.loc[0, "Source"]} {rk.loc[0, "Pair Position"]}')
-        for i, r in rk.iterrows():
-            rank_hits.setdefault(i + 1, []).append(hit_by_key[r["_pairkey"]])
-            rank_exp.setdefault(i + 1, []).append(r["Rawak %"] / 100.0)
-        # Kaedah lama: Total Support (100 draw) kemudian V1 kemudian urutan tetap
-        win = table[(table["src"] < s) & (table["src"] >= s - 100) & table["hit"].notna()]
-        sup = win.groupby("slot")[["hit", "v1_hit"]].sum()
-        sup = sup.reindex(range(9)).fillna(0)
-        order = sorted(range(9), key=lambda sl: (-sup.loc[sl, "hit"], -sup.loc[sl, "v1_hit"], sl))
-        sl0 = order[0]
-        old_top.append(f"{SLOTS[sl0][0]} {SLOTS[sl0][1]}")
-
-    def change_rate(seq):
-        return float(np.mean([a != b for a, b in zip(seq[:-1], seq[1:])])) if len(seq) > 1 else 0.0
-
-    diversity = pd.DataFrame([
-        {"Kaedah": "Lama (kedudukan tetap)", "Slot teratas berbeza": len(set(old_top)),
-         "Kadar berubah antara draw %": round(change_rate(old_top) * 100, 1),
-         "Slot paling kerap di atas %": round(Counter(old_top).most_common(1)[0][1] / len(old_top) * 100, 1)},
-        {"Kaedah": "Baru (skor dinamik)", "Slot teratas berbeza": len(set(new_top)),
-         "Kadar berubah antara draw %": round(change_rate(new_top) * 100, 1),
-         "Slot paling kerap di atas %": round(Counter(new_top).most_common(1)[0][1] / len(new_top) * 100, 1)},
-    ])
-
-    rows = []
-    for rank in sorted(rank_hits):
-        hits = np.array(rank_hits[rank], dtype=float)
-        exp = np.array(rank_exp[rank], dtype=float)
-        k, m, pe = int(hits.sum()), len(hits), float(exp.mean())
-        rows.append({"Ranking": rank, "Draw": m, "Hit": k, "Hit %": round(k / m * 100, 2),
-                     "Jangkaan rawak %": round(pe * 100, 2), "p-value": round(_binom_sf(k, m, pe), 4)})
-    by_rank = pd.DataFrame(rows)
-    if not by_rank.empty:
-        by_rank["p terlaras"] = (by_rank["p-value"] * len(by_rank)).clip(upper=1.0).round(4)
-    return {"diversity": diversity, "by_rank": by_rank,
-            "top_slot_counts": pd.Series(Counter(new_top)).sort_values(ascending=False).rename("Kali di ranking 1").to_frame()}
 
 
 # --------------------------------------------------------------------------

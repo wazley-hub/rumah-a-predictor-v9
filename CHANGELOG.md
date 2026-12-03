@@ -2,6 +2,27 @@
 
 Semua perubahan penting pada Rumah A Predictor dicatat di sini, yang terbaru di atas.
 
+## V33.2 - 2026-11-30
+
+Ringkaskan: buang alat yang tidak membantu memilih nombor. Nombor versi ini cadangan sahaja.
+
+### Dibuang
+
+- **Backtest vs Rawak (Top-K, walk-forward)**, **Diagnostik Ranking Pair**, **Makmal Idea** dan **Audit Mesin Cabutan** daripada app. Keempat-empatnya ialah alat untuk menguji dan membaca data, bukan untuk memilih nombor; kesimpulannya sudah dicatat di bawah.
+- Fail `idea_lab.py`, `machine_audit.py`, `test_idea_lab.py` dan `test_machine_audit.py`.
+- Kod yang tidak lagi digunakan dalam modul: `run_walk_forward`, `make_strategies`, `prepare_draws` dan CLI dalam `backtest_baseline.py`; `pair_ranking_diagnostics` dalam `ranking_engine.py`. Ujian yang berkaitan dibuang sekali.
+- Tab Alat & Data kembali kepada dua tab: Sejarah Keputusan dan Ujian & Backtest. App kini menjalankan kira-kira 16% lebih sedikit elemen paparan.
+
+### Kekal
+
+- **Papan Prestasi** (kad di halaman utama), **Backtest Bridge V1 + V2** dan **Diagnostik paparan** (di bawah Ujian & Backtest).
+
+### Kesimpulan yang dikekalkan daripada alat yang dibuang
+
+- Audit mesin cabutan (20 ujian, 131,560 nombor): tiada penyimpangan daripada rawak yang adil.
+- Model pembelajaran mesin (gradient boosting, regresi logistik, rangkaian neural kecil): tiada satu pun lebih baik daripada meneka digit.
+- Tetingkap 100 draw: kadar Top 10 berayun antara 4% dan 11%, sama seperti yang dijangka secara kebetulan.
+
 ## V33.1 - 2026-11-30
 
 Audit Mesin Cabutan. Nombor versi ini cadangan sahaja.
