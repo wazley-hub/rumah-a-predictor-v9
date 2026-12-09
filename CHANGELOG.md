@@ -2,6 +2,23 @@
 
 Semua perubahan penting pada Rumah A Predictor dicatat di sini, yang terbaru di atas.
 
+## V33.3 - 2026-12-06
+
+Top pilihan 3D draw terakhir. Nombor versi ini cadangan sahaja.
+
+### Ditambah
+
+- **Bahagian "Top pilihan 3D draw terakhir"** di bawah Top-N route dalam Ringkasan Signal. Calon ialah keluarga box yang berkongsi sekurang-kurangnya 3 digit (tanpa kira kedudukan) dengan 3 hadiah draw terakhir (`three_digit_net`). Nombor wakil mengekalkan 3 digit pada kedudukan yang sama dengan sumbernya (6126 menjana 6120). Disusun (`rank_three_digit`) ikut bilangan nombor draw terakhir yang menjananya, bilangan laluan, saiz susunan box, dan tie-break deterministik ikut nombor draw. Nombor yang baru naik dan senarai route yang dipaparkan disingkirkan, jadi senarai ini sentiasa berbeza daripada senarai route. Pilihan Top 5 / 10 / 15 / 20 / 30.
+- App memaparkan peluang rawak senarai 3D dan peluang jaring 3D penuh (purata 88 keluarga, kira-kira 40% kena secara kebetulan), supaya jelas Top-N hanyalah sebahagian kecil daripada jaring itu.
+- **Papan Prestasi** kini ada baris Top 10 dan Top 30 3D draw terakhir. Cache (`scoreboard_cache.json`) dibina semula dengan lajur `d3`; cache lama tanpa lajur itu masih berfungsi, baris 3D hanya dikira untuk entri yang ada. Ujian asap memastikan senarai 3D yang dipaparkan sepadan dengan yang dikira untuk Papan Prestasi.
+- Ujian bagi `three_digit_net`, `rank_three_digit` dan baris 3D dalam papan prestasi.
+
+### Keputusan ujian (5,719 draw)
+
+- 3 digit sama pada kedudukan yang sama (3 hadiah teratas dengan 3 hadiah teratas): 3.4% draw, sama seperti kebetulan (3.4%). 3 digit sama tanpa kira kedudukan: 41.1% berbanding 39.7% kebetulan (z=+2.1, tidak lulus pembetulan).
+- Jaring 3D penuh (purata 88 keluarga tanpa nombor yang baru naik): kena 39.9% berbanding 38.6% jangkaan. Top 10 daripadanya: 6.3% berbanding 6.1%. Top 30: 17.9% berbanding 18.0%. Angka 40% ialah kadar jaring penuh, bukan senarai pilihan; mengecilkan jaring kepada 10 atau 30 nombor menurunkan peluang mengikut saiznya.
+- Sebagai pemberat dalam jaring Bridge (satu juta calon): lift 1.00, 1.03 dan 1.11 bagi tindih digit kurang daripada 3, tepat 3 dan 4; tiada yang bermakna.
+
 ## V33.2 - 2026-11-30
 
 Ringkaskan: buang alat yang tidak membantu memilih nombor. Nombor versi ini cadangan sahaja.

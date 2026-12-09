@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Dict, Iterable, List, Sequence
+from typing import Dict, Iterable, List, Optional, Sequence
 
 import pandas as pd
 
@@ -48,8 +48,12 @@ def save_cache(cache: Dict[str, dict], path) -> bool:
         return False
 
 
-def make_entry(ranked_keys: Iterable[str], bridge_keys: Iterable[str], top_n: int = 30) -> dict:
-    return {"top": [str(k) for k in list(ranked_keys)[:top_n]], "bridge": sorted({str(k) for k in bridge_keys})}
+def make_entry(ranked_keys: Iterable[str], bridge_keys: Iterable[str], d3_keys: Optional[Iterable[str]] = None,
+               top_n: int = 30) -> dict:
+    entry = {"top": [str(k) for k in list(ranked_keys)[:top_n]], "bridge": sorted({str(k) for k in bridge_keys})}
+    if d3_keys is not None:
+        entry["d3"] = [str(k) for k in list(d3_keys)[:top_n]]
+    return entry
 
 
 def history_index(history: pd.DataFrame):
@@ -87,6 +91,7 @@ def evaluate(cache: Dict[str, dict], history: pd.DataFrame, window: int = 100,
     sources = completed_sources(history, window)
     missing = [s for s in sources if s not in cache]
     acc = {("top", n): [0, 0.0, 0] for n in ns}
+    acc.update({("d3", n): [0, 0.0, 0] for n in ns})
     acc[("bridge", 0)] = [0, 0.0, 0]
     for s in sources:
         entry = cache.get(s)
@@ -101,6 +106,14 @@ def evaluate(cache: Dict[str, dict], history: pd.DataFrame, window: int = 100,
             a[2] += 1
             a[0] += bool(set(keys) & actual)
             a[1] += route_chance(keys)
+        for n in ns:
+            keys = (entry.get("d3") or [])[:n]
+            if not keys:
+                continue
+            a = acc[("d3", n)]
+            a[2] += 1
+            a[0] += bool(set(keys) & actual)
+            a[1] += route_chance(keys)
         bridge = entry.get("bridge") or []
         if bridge:
             a = acc[("bridge", 0)]
@@ -108,6 +121,7 @@ def evaluate(cache: Dict[str, dict], history: pd.DataFrame, window: int = 100,
             a[0] += bool(set(bridge) & actual)
             a[1] += route_chance(bridge)
     labels = {("top", n): f"Top {n} route" for n in ns}
+    labels.update({("d3", n): f"Top {n} 3D draw terakhir" for n in ns})
     labels[("bridge", 0)] = "Bridge V1 + V2 (senarai penuh)"
     rows = []
     for key, (hit, exp_sum, n) in acc.items():

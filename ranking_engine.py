@@ -435,3 +435,64 @@ def chance_by_n(full: pd.DataFrame, ns: Sequence[int] = (5, 10, 15, 20, 30, 50))
             continue
         rows.append({"Top-N": n, "Peluang %": round(route_chance(full.head(n)["Keluarga"]) * 100, 1)})
     return rows
+
+
+# --------------------------------------------------------------------------
+# Jaring 3D draw terakhir: nombor yang berkongsi sekurang-kurangnya 3 digit
+# --------------------------------------------------------------------------
+PRIZE_LABELS = ("1st", "2nd", "3rd")
+
+
+def three_digit_net(numbers: Sequence[str]) -> pd.DataFrame:
+    """
+    Semua keluarga box yang berkongsi sekurang-kurangnya 3 digit (TANPA kira kedudukan) dengan
+    mana-mana nombor dalam `numbers` (3 hadiah draw terakhir). Setiap nombor menjana keluarga
+    dengan mengekalkan 3 daripada 4 digitnya dan menukar satu digit kepada 0-9.
+
+    `Calon` ialah nombor wakil yang kekal 3 digit pada kedudukan yang sama dengan sumbernya, dengan
+    keutamaan 3 digit pertama (contoh 6126 -> 6120), kemudian 3 digit akhir. `Bil sumber` = bilangan nombor draw terakhir yang menjana keluarga itu;
+    `Bil laluan` = bilangan cara (sumber, digit yang dibuang) yang menjananya.
+    """
+    fam: dict = {}
+    for si, raw in enumerate(numbers):
+        n = pad4(raw)
+        for drop in (3, 0, 1, 2):          # utamakan 3 digit pertama kekal (6126 -> 6120), kemudian 3 digit akhir
+            for extra in DIGITS:
+                rep = n[:drop] + extra + n[drop + 1:]
+                rec = fam.setdefault(key4(rep), {"rep": None, "src": set(), "paths": 0, "own": True})
+                rec["src"].add(si)
+                rec["paths"] += 1
+                if extra != n[drop] and (rec["rep"] is None or rec["own"]):
+                    rec["rep"], rec["own"] = rep, False
+                elif rec["rep"] is None:
+                    rec["rep"] = rep
+    rows = []
+    for k, rec in fam.items():
+        rows.append({"Calon": rec["rep"], "Keluarga": k,
+                     "Sumber": "/".join(PRIZE_LABELS[i] for i in sorted(rec["src"])),
+                     "Bil sumber": len(rec["src"]), "Bil laluan": rec["paths"],
+                     "Liputan box": box_size_of_key(k)})
+    return pd.DataFrame(rows, columns=["Calon", "Keluarga", "Sumber", "Bil sumber", "Bil laluan", "Liputan box"])
+
+
+def rank_three_digit(net: pd.DataFrame, exclude_keys: Optional[Iterable[str]] = None,
+                     top_n: int = 10, seed=None) -> pd.DataFrame:
+    """
+    Susun jaring 3D: lebih banyak nombor draw terakhir menjana (Bil sumber), kemudian lebih banyak
+    laluan, kemudian lebih banyak susunan box, dan akhir sekali tie-break deterministik ikut `seed`.
+    `exclude_keys` (contoh nombor yang baru naik dan senarai route) disingkirkan dahulu.
+    Lajur `Skor` = Bil sumber + Bil laluan / 100 supaya `tie_summary` boleh digunakan.
+    """
+    import hashlib
+    if net is None or net.empty:
+        return net
+    skip = set(exclude_keys or ())
+    out = net[~net["Keluarga"].isin(skip)].copy()
+    if out.empty:
+        return out.assign(Skor=[], Rank=[])
+    out["Skor"] = (out["Bil sumber"] + out["Bil laluan"] / 100.0).round(2)
+    out["_tb"] = [hashlib.md5(f"{seed}:{k}".encode()).hexdigest() for k in out["Keluarga"]]
+    out = out.sort_values(["Skor", "Liputan box", "_tb"], ascending=[False, False, True]).drop(columns="_tb")
+    out = out.reset_index(drop=True)
+    out.insert(0, "Rank", range(1, len(out) + 1))
+    return out.head(int(top_n))

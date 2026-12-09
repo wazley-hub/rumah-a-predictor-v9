@@ -49,9 +49,11 @@ try:
         family_recency,
         rank_candidates_consensus,
         rank_pair_numbers,
+        rank_three_digit,
         recent_family_keys,
         route_chance,
         route_lift,
+        three_digit_net,
         tie_summary,
     )
 except ImportError as _import_error:
@@ -1335,9 +1337,17 @@ def compute_route_top(history, top_n=30, skip_recent=1):
         for frame in (bridge_df, bridge_v2_df) if frame is not None and not frame.empty
         for no in frame["No"]
     }
+    ranked_keys = [] if ranked.empty else ranked["Keluarga"].astype(str).tolist()
+    # Top 3D draw terakhir: tidak termasuk nombor yang baru naik dan 10 teratas senarai route.
+    d3_ranked = rank_three_digit(
+        three_digit_net([first, second, third]),
+        exclude_keys=recent_family_keys(h, skip_recent) | set(ranked_keys[:10]),
+        top_n=30, seed=int(float(last["draw_no"])),
+    )
     return {
-        "ranked_keys": [] if ranked.empty else ranked["Keluarga"].astype(str).tolist(),
+        "ranked_keys": ranked_keys,
         "bridge_keys": sorted(bridge_keys),
+        "d3_keys": [] if d3_ranked is None or d3_ranked.empty else d3_ranked["Keluarga"].astype(str).tolist(),
     }
 
 
@@ -1358,7 +1368,7 @@ def scoreboard_compute(history_df, sources, progress=None):
     extra = st.session_state.setdefault("scoreboard_extra", {})
     for count, source in enumerate(sources, start=1):
         result = compute_route_top(history_df.iloc[: position[source] + 1])
-        extra[source] = scoreboard_entry(result["ranked_keys"], result["bridge_keys"])
+        extra[source] = scoreboard_entry(result["ranked_keys"], result["bridge_keys"], result["d3_keys"])
         if progress is not None:
             progress(count, len(sources))
     return len(sources)
@@ -4026,6 +4036,47 @@ with main_box:
                             st.markdown("**Peluang rawak mengikut bilangan nombor**")
                             st.dataframe(pd.DataFrame(chance_by_n(route_full_df)), hide_index=True, use_container_width=True)
                             st.dataframe(route_shortlist_df, hide_index=True, use_container_width=True)
+                    _d3_net = three_digit_net([first, second, third])
+                    _d3_pool = _d3_net[~_d3_net["Keluarga"].isin(set(_recent_keys))]
+                    _d3_net_chance = route_chance(_d3_pool["Keluarga"])
+                    d3_top_n = st.selectbox(
+                        "Bilangan nombor 3D draw terakhir",
+                        [5, 10, 15, 20, 30],
+                        index=1,
+                        format_func=lambda value: f"Top {value}",
+                        key="d3_top_n_choice",
+                    )
+                    _d3_full = rank_three_digit(
+                        _d3_net, exclude_keys=set(_recent_keys) | set(route_shortlist_df["Keluarga"]), top_n=100000, seed=_seed
+                    )
+                    _d3_df = _d3_full.head(d3_top_n)
+                    st.markdown(f"**Top pilihan 3D draw terakhir ({len(_d3_df)} nombor)**")
+                    if _d3_df.empty:
+                        st.info("Tiada calon 3D yang tinggal selepas nombor route disingkirkan.")
+                    else:
+                        _d3_ties = tie_summary(_d3_full, d3_top_n)
+                        show_numbers(
+                            _d3_df["Calon"].astype(str).tolist(), "d3_topn", highlight=min(3, _d3_ties["clear"]),
+                        )
+                        st.caption(
+                            "Nombor yang berkongsi sekurang-kurangnya 3 digit (tanpa kira kedudukan) dengan hadiah draw terakhir. "
+                            "Tidak sama dengan senarai route di atas."
+                        )
+                        if _d3_ties["all_tied"]:
+                            st.caption(
+                                f"Kesemua {len(_d3_df)} nombor seri pada skor {_d3_ties['last_score']:g}; pilihan antara mereka rawak."
+                            )
+                        elif _d3_ties["tie_total"] > _d3_ties["tie_in_top"]:
+                            st.caption(
+                                f"{_d3_ties['clear']} nombor mempunyai skor yang jelas lebih tinggi; {_d3_ties['tie_in_top']} nombor "
+                                f"terakhir dipilih daripada {_d3_ties['tie_total']} nombor yang seri."
+                            )
+                        st.caption(
+                            f"Peluang rawak sekurang-kurangnya satu daripada 3 hadiah ada dalam senarai ini: "
+                            f"kira-kira {route_chance(_d3_df['Keluarga']) * 100:.0f}%. Seluruh jaring 3D ({len(_d3_pool)} keluarga) "
+                            f"kena kira-kira {_d3_net_chance * 100:.0f}% draw secara kebetulan; Top {len(_d3_df)} hanyalah sebahagian "
+                            "kecil daripadanya, jadi peluangnya jauh lebih rendah daripada angka jaring penuh."
+                        )
                 # Match 4-laluan dikira dahulu; ringkasan laluan dipaparkan sebelum panel Match.
 
                 def _route_family_set(frame):
