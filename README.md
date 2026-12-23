@@ -40,7 +40,7 @@ Semua gaya ada dalam `ui_theme.py`. `.streamlit/config.toml` menetapkan tema ras
 ```text
 Kad keputusan terkini                 <- Draw, tarikh, 1st / 2nd / 3rd, status sambungan
 Nombor terkini naik daripada mana     <- engine/laluan yang menjana 1st, 2nd, 3rd
-Papan Prestasi                        <- ramalan 100 draw terakhir vs peluang rawak (dikemas kini sendiri)
+Rekod Pilihan                         <- Top 10 route dan Top 10 3D setiap draw lalu: naik atau tidak
 Generate                              <- masukkan Top 3, tekan Generate
 Ringkasan Signal                      <- Route Signal 1st/2nd/3rd, Bridge, Laluan, Top-N nombor
 Tab:  Route | Match | Bridge V1 | Bridge V2 | Lanjutan
@@ -64,7 +64,7 @@ Hasil Generate kekal walaupun pilihan (dropdown) ditukar. Hasil yang dipaparkan 
 | **1st / 2nd / 3rd 2D Engine** | Enjin 2D sokongan dalam tab Lanjutan. Satu pemilih memaparkan satu enjin pada satu masa (1st 2D, 2nd 2D + Missing, 2nd 2D + 1st & 3rd, 3rd 2D + Missing, 3rd 2D + 1st & 2nd, Carta 3D V2), masing-masing dengan jadual pair, pemilih pair dan audit sejarah 100 draw. |
 | **Carta 3D V2** | Rujukan visual Menegak dan L (dalam tab Lanjutan). |
 | **Nombor terkini naik daripada mana** | Menyemak ramalan yang dibuat daripada draw sebelumnya terhadap keputusan terkini: engine mana yang menjana setiap hadiah, beserta laluan dan kedudukan pair. |
-| **Papan Prestasi** | Menyemak sendiri ramalan 100 draw terakhir yang sudah ada keputusan: Top 10 dan Top 30 route, Top 10 dan Top 30 3D draw terakhir, serta senarai penuh Bridge V1 + V2, dibandingkan dengan peluang rawak bagi liputan yang sama. Setiap draw baharu menambah satu ujian yang tidak boleh dipilih selepas melihat jawapan. Kesimpulan memakai pembetulan bagi banyak ujian. Ramalan lalu disimpan dalam `scoreboard_cache.json`; draw yang belum ada dikira sendiri (kira-kira 0.3 saat setiap draw). |
+| **Rekod Pilihan** | Untuk 10, 15, 30 atau 60 draw terakhir: apa Top 10 route dan Top 10 3D yang app pilih SEBELUM draw itu, dan sama ada ada nombor yang naik (dengan nombor mana sepadan dengan hadiah mana). Setiap sel boleh diklik untuk melihat kesepuluh nombor; yang naik berwarna hijau. Tiada peratusan: hanya ya atau tidak bagi setiap draw, ringkasan bilangan draw yang ada nombor naik, dan satu ayat tentang berapa kerap 10 nombor kena secara kebetulan. Ramalan lalu disimpan dalam `scoreboard_cache.json`; draw yang belum ada dikira sendiri (kira-kira 0.3 saat setiap draw). |
 
 ## Cara membaca skor
 
@@ -79,7 +79,7 @@ Hasil Generate kekal walaupun pilihan (dropdown) ditukar. Hasil yang dipaparkan 
 
 ## Ujian dan keputusan semasa
 
-App menyediakan satu alat ujian dalam **Alat & Data → Ujian & Backtest**, di samping Papan Prestasi di halaman utama:
+App menyediakan satu alat ujian dalam **Alat & Data → Ujian & Backtest**, di samping Rekod Pilihan di halaman utama:
 
 | Alat | Fungsi |
 |---|---|
@@ -165,7 +165,7 @@ python test_backtest_baseline.py  # peluang rawak (exact dan box), p-value
 python test_ranking_engine.py     # ranking dinamik, lift laluan, tiada kebocoran masa hadapan
 python test_latest_origin.py      # penjelasan asal nombor terkini dan nama fail
 python test_ui_theme.py           # komponen HTML tema, cip nombor, kontras warna WCAG, CSS dan config.toml
-python test_scoreboard.py         # papan prestasi: jangkaan rawak, pembetulan, draw yang belum lengkap
+python test_scoreboard.py         # rekod pilihan: padanan nombor dan hadiah, draw yang belum lengkap, tiada peratusan dalam paparan
 ```
 
 `smoke_test_app.py` tidak menggantikan ujian dalam Streamlit sebenar; ia menangkap ralat aliran, bukan rupa paparan.
@@ -178,7 +178,7 @@ python test_scoreboard.py         # papan prestasi: jangkaan rawak, pembetulan, 
 ├── backtest_baseline.py       # peluang rawak (exact dan box), p-value, perbandingan Bridge
 ├── ranking_engine.py          # ranking pair dinamik, lift laluan, shortlist konsensus
 ├── latest_origin.py           # asal nombor terkini naik dan nama fail muat turun
-├── scoreboard.py              # papan prestasi: ramalan lalu vs peluang rawak
+├── scoreboard.py              # rekod pilihan: Top 10 route dan 3D setiap draw lalu, naik atau tidak
 ├── scoreboard_cache.json      # ramalan lalu (300 draw) supaya papan prestasi cepat; dikemas kini sendiri
 ├── ui_theme.py                # tema visual: CSS dan komponen kad / jubin
 ├── .streamlit/
@@ -196,7 +196,7 @@ python test_scoreboard.py         # papan prestasi: jangkaan rawak, pembetulan, 
 └── CHANGELOG.md
 ```
 
-`app.py` mengimport `backtest_baseline.py`, `ranking_engine.py`, `latest_origin.py`, `ui_theme.py` dan `scoreboard.py`. Kesemuanya mesti berada dalam folder yang sama dan **dari versi yang sama**. Jika satu fail lama tertinggal, app memaparkan mesej "Fail modul tidak sepadan" beserta nama yang hilang. Muat naik semula semua fail (`app.py` dan modul) dalam satu commit, kemudian Reboot app. `scoreboard_cache.json` tidak wajib: tanpanya papan prestasi dikira semula, tetapi permulaan pertama menjadi lebih perlahan.
+`app.py` mengimport `backtest_baseline.py`, `ranking_engine.py`, `latest_origin.py`, `ui_theme.py` dan `scoreboard.py`. Kesemuanya mesti berada dalam folder yang sama dan **dari versi yang sama**. Jika satu fail lama tertinggal, app memaparkan mesej "Fail modul tidak sepadan" beserta nama yang hilang. Muat naik semula semua fail (`app.py` dan modul) dalam satu commit, kemudian Reboot app. `scoreboard_cache.json` tidak wajib: tanpanya rekod pilihan dikira semula, tetapi permulaan pertama menjadi lebih perlahan.
 
 ## Prinsip pembangunan
 

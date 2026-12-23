@@ -22,10 +22,10 @@ try:
     )
     from scoreboard import (
         completed_sources,
-        evaluate as scoreboard_evaluate,
         history_index as scoreboard_history_index,
         load_cache as scoreboard_load,
         make_entry as scoreboard_entry,
+        pick_log as scoreboard_pick_log,
     )
     from ui_theme import (
         apply_theme,
@@ -35,7 +35,7 @@ try:
         info_row_html,
         number_chips_html,
         origin_html,
-        scoreboard_html,
+        pick_log_html,
         signal_tiles_html,
     )
     from latest_origin import (
@@ -1297,7 +1297,7 @@ def compute_route_top(history, top_n=30, skip_recent=1):
     """
     Top-N route terpilih untuk draw TERAKHIR dalam `history`; logik sama dengan yang dipaparkan
     dalam tab Route. Digunakan oleh Papan Prestasi untuk mengira ramalan draw lalu.
-    Pulangan: {"ranked_keys": [keluarga box mengikut ranking], "bridge_keys": [keluarga Bridge V1+V2]}.
+    Pulangan: kunci keluarga box dan nombor yang dipaparkan bagi Top-N route dan Top 3D.
     """
     h = history.reset_index(drop=True)
     last = h.iloc[-1]
@@ -1332,22 +1332,20 @@ def compute_route_top(history, top_n=30, skip_recent=1):
         exclude_keys=recent_family_keys(h, skip_recent),
         seed=int(float(last["draw_no"])),
     )
-    bridge_keys = {
-        _key4(str(no))
-        for frame in (bridge_df, bridge_v2_df) if frame is not None and not frame.empty
-        for no in frame["No"]
-    }
     ranked_keys = [] if ranked.empty else ranked["Keluarga"].astype(str).tolist()
+    ranked_numbers = [] if ranked.empty else ranked["Calon"].astype(str).tolist()
     # Top 3D draw terakhir: tidak termasuk nombor yang baru naik dan 10 teratas senarai route.
     d3_ranked = rank_three_digit(
         three_digit_net([first, second, third]),
         exclude_keys=recent_family_keys(h, skip_recent) | set(ranked_keys[:10]),
         top_n=30, seed=int(float(last["draw_no"])),
     )
+    d3_ok = d3_ranked is not None and not d3_ranked.empty
     return {
         "ranked_keys": ranked_keys,
-        "bridge_keys": sorted(bridge_keys),
-        "d3_keys": [] if d3_ranked is None or d3_ranked.empty else d3_ranked["Keluarga"].astype(str).tolist(),
+        "ranked_numbers": ranked_numbers,
+        "d3_keys": d3_ranked["Keluarga"].astype(str).tolist() if d3_ok else [],
+        "d3_numbers": d3_ranked["Calon"].astype(str).tolist() if d3_ok else [],
     }
 
 
@@ -1368,20 +1366,22 @@ def scoreboard_compute(history_df, sources, progress=None):
     extra = st.session_state.setdefault("scoreboard_extra", {})
     for count, source in enumerate(sources, start=1):
         result = compute_route_top(history_df.iloc[: position[source] + 1])
-        extra[source] = scoreboard_entry(result["ranked_keys"], result["bridge_keys"], result["d3_keys"])
+        extra[source] = scoreboard_entry(
+            result["ranked_keys"], result["ranked_numbers"], result["d3_keys"], result["d3_numbers"]
+        )
         if progress is not None:
             progress(count, len(sources))
     return len(sources)
 
 
-def update_scoreboard(history_df, window=100, max_new=SCOREBOARD_MAX_NEW):
+def update_pick_log(history_df, window=15, n=10, max_new=SCOREBOARD_MAX_NEW):
     cache = scoreboard_cache_now()
     todo = [d for d in completed_sources(history_df, window) if d not in cache][-max_new:]
     if todo:
-        with st.spinner(f"Mengira {len(todo)} ramalan untuk Papan Prestasi..."):
+        with st.spinner(f"Mengira {len(todo)} ramalan untuk Rekod Pilihan..."):
             scoreboard_compute(history_df, todo)
         cache = scoreboard_cache_now()
-    return scoreboard_evaluate(cache, history_df, window)
+    return scoreboard_pick_log(cache, history_df, window, n)
 
 
 DATA_FILE = Path("TotoHistoryAll.xlsx")
@@ -3359,9 +3359,15 @@ with origin_box:
 
 with score_box:
     try:
-        st.markdown(scoreboard_html(update_scoreboard(st.session_state.history, 100)), unsafe_allow_html=True)
+        log_window = st.selectbox(
+            "Rekod pilihan: bilangan draw terakhir", [10, 15, 30, 60], index=1, key="pick_log_window"
+        )
+        st.markdown(
+            pick_log_html(update_pick_log(st.session_state.history, log_window, 10)),
+            unsafe_allow_html=True,
+        )
     except Exception as exc:
-        st.caption(f"Papan prestasi belum dapat dipaparkan: {exc}")
+        st.caption(f"Rekod pilihan belum dapat dipaparkan: {exc}")
 
 
 with main_box:

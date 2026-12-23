@@ -159,19 +159,27 @@ p, li, label, .stMarkdown { line-height: 1.55; }
 .rh-info span { color: var(--muted); font-weight: 600; margin-right: 6px; }
 .rh-info b { color: var(--navy); font-weight: 800; }
 
-/* ---------- papan prestasi ---------- */
-.rh-score-row {
-  display: grid; grid-template-columns: 1.5fr 1.5fr .8fr; gap: 10px; align-items: center;
-  padding: 11px 0; border-top: 1px solid var(--line);
+/* ---------- rekod pilihan ---------- */
+.rh-log-head, .rh-log-row { display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 10px; align-items: start; }
+.rh-log-head { color: var(--muted); font-size: .8rem; font-weight: 700; margin-top: 10px; padding-bottom: 6px; }
+.rh-log-row { padding: 10px 0; border-top: 1px solid var(--line); }
+.rh-log-draw b { display: block; font-size: .98rem; }
+.rh-log-draw span { color: var(--muted); font-size: .84rem; font-variant-numeric: tabular-nums; }
+.rh-log-cell summary {
+  cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 6px;
+  border-radius: 999px; padding: 4px 11px; font-weight: 700; font-size: .85rem;
+  background: var(--slate-bg); color: var(--muted);
 }
-.rh-card-head + .rh-score-row { margin-top: 10px; }
-.rh-score-label { font-weight: 700; font-size: .95rem; }
-.rh-score-hit { font-size: .95rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-.rh-score-hit small { color: var(--muted); font-weight: 500; display: block; font-size: .8rem; }
-.rh-score-exp { color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; }
-.rh-score-exp b { color: var(--ink); }
-.rh-verdict { grid-column: 1 / -1; font-size: .82rem; font-weight: 600; border-radius: 999px; padding: 3px 11px; width: fit-content; background: var(--slate-bg); color: var(--muted); }
-.rh-verdict.up { background: #FFF1CC; color: #7A5200; }
+.rh-log-cell summary::-webkit-details-marker { display: none; }
+.rh-log-cell summary.hit { background: var(--green-bg); color: var(--green-ink); }
+.rh-log-picks { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.rh-log-picks .p {
+  background: var(--sky); border: 1px solid #A9BFF2; color: var(--navy); border-radius: 8px;
+  padding: 3px 8px; font-weight: 800; font-size: .9rem; font-variant-numeric: tabular-nums;
+}
+.rh-log-picks .p.hit { background: var(--green-bg); border-color: #0E9F6E; color: var(--green-ink); }
+.rh-log-note { width: 100%; font-size: .82rem; color: var(--muted); margin-top: 2px; }
+.rh-log-none { color: var(--muted); font-size: .85rem; }
 
 /* ---------- cip nombor (ganti kotak kod) ---------- */
 .rh-nums { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
@@ -278,8 +286,9 @@ p, li, label, .stMarkdown { line-height: 1.55; }
   [role="tablist"] { gap: 6px !important; flex-wrap: wrap !important; overflow-x: visible !important; }
   .rh-prize strong { font-size: 1.55rem; }
   .rh-row { grid-template-columns: 38px 74px 1fr; gap: 8px; }
-  .rh-score-row { grid-template-columns: 1fr 1fr; }
-  .rh-score-label { grid-column: 1 / -1; }
+  .rh-log-head, .rh-log-row { grid-template-columns: 1fr 1fr; }
+  .rh-log-head div:first-child { display: none; }
+  .rh-log-draw { grid-column: 1 / -1; }
   .rh-num { font-size: 1.2rem; }
   .rh-signals { gap: 8px; }
   .rh-sig-value { font-size: 1.25rem; }
@@ -518,30 +527,57 @@ def diagnostic_html() -> str:
     )
 
 
-def scoreboard_html(result: dict) -> str:
-    """Kad Papan Prestasi daripada hasil `scoreboard.evaluate`."""
-    rows = result.get("rows", [])
-    window = result.get("window", 100)
+def pick_log_html(log: dict) -> str:
+    """Kad Rekod Pilihan: Top-n route dan Top-n 3D setiap draw lalu dan sama ada ada yang naik."""
+    n = int(log.get("n", 10))
+    rows = log.get("rows", [])
+
+    def cell(block):
+        if not block:
+            return '<div class="rh-log-cell"><span class="rh-log-none">tiada data</span></div>'
+        hit_idx = {h["index"] for h in block["hits"]}
+        chips = "".join(
+            f'<span class="p{" hit" if i in hit_idx else ""}">{_e(num)}</span>'
+            for i, num in enumerate(block["numbers"])
+        )
+        if block["hits"]:
+            first = block["hits"][0]
+            label = (f'✓ {_e(first["pick"])} naik ({_e(first["prize"])})' if len(block["hits"]) == 1
+                     else f'✓ {len(block["hits"])} nombor naik')
+            notes = "".join(
+                f'<div class="rh-log-note">{_e(h["pick"])} sepadan dengan {_e(h["number"])} ({_e(h["prize"])})</div>'
+                for h in block["hits"]
+            )
+            return (f'<div class="rh-log-cell"><details><summary class="hit">{label}</summary>'
+                    f'<div class="rh-log-picks">{chips}{notes}</div></details></div>')
+        return (f'<div class="rh-log-cell"><details><summary>✗ tiada naik</summary>'
+                f'<div class="rh-log-picks">{chips}</div></details></div>')
+
     body = []
     for r in rows:
-        cls = "rh-verdict up" if r["verdict"].startswith("Melebihi") else "rh-verdict"
         body.append(
-            '<div class="rh-score-row">'
-            f'<div class="rh-score-label">{_e(r["label"])}</div>'
-            f'<div class="rh-score-hit">{r["hit"]} / {r["n"]} draw<small>kena {r["hit_pct"]:.1f}%</small></div>'
-            f'<div class="rh-score-exp">rawak<br><b>{r["exp_pct"]:.1f}%</b></div>'
-            f'<div class="{cls}">{_e(r["verdict"])}</div></div>'
+            '<div class="rh-log-row">'
+            f'<div class="rh-log-draw"><b>Draw {_e(r["draw"])}</b><span>{_e(" / ".join(r["result"]))}</span></div>'
+            f'{cell(r["route"])}{cell(r["d3"])}</div>'
         )
     if not body:
-        body.append('<div class="rh-foot">Belum ada ramalan yang boleh dikira.</div>')
-    notes = ['Ukuran sebenar ialah jarak antara "kena" dan "rawak": pilihan rawak dengan liputan yang sama '
-             "juga kena sebanyak itu."]
-    if result.get("missing"):
-        notes.append(f'{len(result["missing"])} draw belum dikira.')
+        body.append('<div class="rh-foot">Belum ada ramalan yang boleh disemak.</div>')
+    summary = log.get("summary", {})
+    notes = []
+    for field, label in (("route", "Route"), ("d3", "3D")):
+        sm = summary.get(field, {})
+        if sm.get("draws"):
+            notes.append(f'{label}: ada nombor naik pada {sm["hit_draws"]} daripada {sm["draws"]} draw.')
+    chances = [summary[f]["avg_chance"] for f in ("route", "d3") if summary.get(f, {}).get("draws")]
+    if chances and sum(chances) > 0:
+        notes.append(f'Secara kebetulan, {n} nombor akan kena kira-kira sekali dalam {round(len(chances) / sum(chances))} draw.')
+    if log.get("missing"):
+        notes.append(f'{len(log["missing"])} draw belum dikira.')
     return (
         '<div class="rh-card">'
-        '<div class="rh-card-head"><div class="rh-card-title">Papan Prestasi</div>'
-        f'<div class="rh-card-sub">Ramalan {int(window)} draw terakhir yang sudah ada keputusan, '
-        'dibandingkan dengan pilihan rawak (padanan box)</div></div>'
+        '<div class="rh-card-head"><div class="rh-card-title">Rekod Pilihan</div>'
+        f'<div class="rh-card-sub">Top {n} yang app pilih sebelum setiap draw, dan sama ada ada yang naik. '
+        'Klik untuk melihat kesepuluh nombor.</div></div>'
+        f'<div class="rh-log-head"><div>Keputusan</div><div>Top {n} route</div><div>Top {n} 3D</div></div>'
         f'{"".join(body)}<div class="rh-foot">{_e(" ".join(notes))}</div></div>'
     )

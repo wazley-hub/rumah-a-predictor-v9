@@ -2,6 +2,26 @@
 
 Semua perubahan penting pada Rumah A Predictor dicatat di sini, yang terbaru di atas.
 
+## V33.4 - 2026-12-17
+
+Papan Prestasi ditukar kepada Rekod Pilihan. Nombor versi ini cadangan sahaja.
+
+### Diubah
+
+- **Papan Prestasi (peratusan dan kesimpulan statistik) diganti dengan Rekod Pilihan.** Untuk 10, 15, 30 atau 60 draw terakhir, setiap baris menunjukkan draw, hadiah sebenar, dan bagi Top 10 route dan Top 10 3D sama ada ada nombor yang naik: "✓ 0257 naik (1st)" atau "✗ tiada naik". Klik pada sel untuk melihat kesepuluh nombor yang dipilih; yang sepadan dengan hadiah berwarna hijau, beserta nota "0257 sepadan dengan 0725 (1st)". Baris terbaru ialah keputusan draw terkini berbanding pilihan yang dibuat sebelum draw itu, jadi ia melengkapkan kad "Nombor terkini naik daripada mana".
+- Ringkasan di bawah kad hanya memberi bilangan ("ada nombor naik pada 1 daripada 15 draw") dan satu ayat bahawa 10 nombor kena kira-kira sekali dalam 16 draw secara kebetulan; tiada peratusan atau label statistik.
+- `scoreboard_cache.json` menyimpan nombor seperti yang dipaparkan (`top_no`, `d3_no`) di samping kunci keluarga, dan tidak lagi menyimpan senarai penuh Bridge, jadi saiznya turun daripada 681 KB kepada 256 KB. Cache dibina semula; cache lama tanpa `top_no` masih boleh dibaca (nombor dipaparkan sebagai kunci keluarga).
+
+### Dibuang
+
+- `scoreboard.evaluate`, penilaian statistik (p-value, pembetulan, kesimpulan "Setara rawak") dan kad `scoreboard_html`. Fungsi `pick_log` dan `pick_log_html` menggantikannya.
+
+### Diuji
+
+- Padanan menggunakan keluarga box (4321 sepadan dengan 1234) dan melaporkan nombor yang dipaparkan serta hadiahnya; draw tanpa cache dikira sebagai "belum dikira"; susunan terbaru dahulu; HTML kad tidak mengandungi tanda peratus.
+- Ujian asap memastikan nombor Top 10 route dan Top 10 3D yang dikira untuk rekod sama dengan yang dipaparkan.
+- Susun atur kad diperiksa pada 1000, 390 dan 360 piksel: tiada limpahan mendatar; tiga lajur pada desktop dan dua lajur pada telefon.
+
 ## V33.3 - 2026-12-06
 
 Top pilihan 3D draw terakhir. Nombor versi ini cadangan sahaja.
